@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Maze Runner</title>
+<style>
+  :root{
+    --bg:#070b1d; --panel:#0d1430; --panel2:#111b42; --ink:#eaf2ff; --muted:#9db4e8;
+    --cyan:#22d3ee; --green:#34f5a2; --gold:#ffd34d; --red:#ff4d6d; --violet:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:radial-gradient(1100px 700px at 20% -10%,#1b2a6b 0%,var(--bg) 55%);color:var(--ink);
+    font-family:ui-rounded,"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+  #wrap{max-width:1280px;margin:0 auto;padding:14px 16px 20px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+  h1{font-size:30px;margin:0;letter-spacing:.5px}
+  h1 .neon{color:var(--cyan);text-shadow:0 0 14px rgba(34,211,238,.85)}
+  h1 .runner{color:var(--green);text-shadow:0 0 14px rgba(52,245,162,.8)}
+  .tag{color:var(--muted);font-size:14px}
+  #hud{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+  .stat{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #26357a;border-radius:12px;
+    padding:6px 12px;min-width:86px;text-align:center}
+  .stat b{display:block;font-size:19px;line-height:1.15;font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px;letter-spacing:1.4px;color:var(--muted);text-transform:uppercase}
+  #livesStat b{color:var(--red);letter-spacing:2px}
+  #keyStat b{color:var(--gold)}
+  main{display:flex;gap:14px;align-items:flex-start}
+  #stage{position:relative;flex:1 1 auto;min-width:0}
+  canvas#game{display:block;width:100%;height:auto;background:#05081a;border:1px solid #26357a;border-radius:16px;
+    box-shadow:0 0 0 1px rgba(34,211,238,.15),0 18px 50px rgba(0,0,0,.55),0 0 34px rgba(34,211,238,.14);touch-action:none}
+  #overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:16px;
+    background:rgba(4,7,24,.26)}
+  #overlay[hidden]{display:none}
+  .card{background:rgba(10,16,44,.9);border:1px solid #3550b8;border-radius:18px;padding:20px 26px;max-width:480px;
+    text-align:center;box-shadow:0 0 40px rgba(34,211,238,.25)}
+  .card h2{margin:0 0 8px;font-size:34px}
+  .card p{margin:6px 0;color:var(--muted);line-height:1.5;font-size:15px}
+  .card .big{font-size:20px;color:var(--ink)}
+  button{cursor:pointer;border:1px solid #3550b8;background:linear-gradient(180deg,#1c2c72,#14215c);color:var(--ink);
+    border-radius:11px;padding:9px 16px;font-size:15px;font-weight:600}
+  button:hover{border-color:var(--cyan);box-shadow:0 0 12px rgba(34,211,238,.45)}
+  button.primary{background:linear-gradient(180deg,#0e7490,#155e75);border-color:var(--cyan);font-size:18px;padding:12px 28px;margin-top:10px}
+  aside{flex:0 0 264px;display:flex;flex-direction:column;gap:12px}
+  .box{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #26357a;border-radius:16px;padding:12px 14px}
+  .box h3{margin:0 0 8px;font-size:13px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted)}
+  canvas#minimap{display:block;width:100%;height:auto;background:#05081a;border-radius:10px;border:1px solid #1d2a63}
+  #mapNote{font-size:13px;color:var(--muted);margin-top:7px}
+  #mapNote b{color:var(--green)}
+  .legend{list-style:none;margin:0;padding:0;font-size:14px;line-height:1.9}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  .controls button{flex:1 1 30%;padding:8px 6px;font-size:14px}
+  .how{font-size:14px;line-height:1.65;color:var(--muted);margin:0}
+  .how b{color:var(--ink)}
+  kbd{background:#1b2760;border:1px solid #3550b8;border-bottom-width:3px;border-radius:6px;padding:0 6px;
+    font-family:inherit;font-size:13px;color:var(--ink)}
+  #dpad{display:none;grid-template-columns:repeat(3,58px);gap:6px;justify-content:center;margin-top:10px}
+  #dpad button{height:52px;font-size:20px;padding:0}
+  #dpad .blank{visibility:hidden}
+  #toast{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:rgba(10,16,44,.92);
+    border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:7px 18px;font-weight:700;
+    font-size:16px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+  @media (max-width:900px){
+    main{flex-direction:column}
+    aside{flex:1 1 auto;width:100%}
+    #dpad{display:grid}
+    h1{font-size:24px}
+    .stat{min-width:70px;padding:5px 8px}
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <div>
+      <h1><span class="neon">NEON MAZE</span> <span class="runner">RUNNER</span></h1>
+      <div class="tag">Grab the key, dodge the sentries, escape through the glowing exit.</div>
+    </div>
+    <div id="hud">
+      <div class="stat"><b id="hudLevel">1</b><span>Level</span></div>
+      <div class="stat"><b id="hudTime">0:00.0</b><span>Time</span></div>
+      <div class="stat"><b id="hudSteps">0</b><span>Steps</span></div>
+      <div class="stat"><b id="hudScore">0</b><span>Score</span></div>
+      <div class="stat" id="livesStat"><b id="hudLives">♥♥♥</b><span>Lives</span></div>
+      <div class="stat" id="keyStat"><b id="hudKey">🔒 locked</b><span>Exit</span></div>
+    </div>
+  </header>
+
+  <main>
+    <div id="stage">
+      <canvas id="game" width="980" height="700" aria-label="Neon maze game board"></canvas>
+      <div id="toast"></div>
+      <div id="overlay">
+        <div class="card">
+          <h2 id="ovTitle">Neon Maze Runner</h2>
+          <p class="big" id="ovBig">Find the golden key, then reach the green EXIT portal.</p>
+          <p id="ovText">Red sentries hunt you through the corridors. Coins are worth 100 points.
+             Your map fills in as you explore — every step and every second counts.</p>
+          <button class="primary" id="ovButton">▶ Start run</button>
+          <p style="font-size:13px">Arrow keys / WASD · click a corridor to walk there · swipe or D-pad on touch</p>
+        </div>
+      </div>
+      <div id="dpad" aria-label="Touch direction pad">
+        <span class="blank"></span><button data-dir="up" aria-label="Move up">▲</button><span class="blank"></span>
+        <button data-dir="left" aria-label="Move left">◀</button><button data-dir="down" aria-label="Move down">▼</button><button data-dir="right" aria-label="Move right">▶</button>
+      </div>
+    </div>
+
+    <aside>
+      <div class="box">
+        <h3>🗺️ Explorer map</h3>
+        <canvas id="minimap" width="464" height="340" aria-label="Minimap that fills in as you explore"></canvas>
+        <div id="mapNote">Explored <b id="hudExplored">0%</b> — the map fills as you go.</div>
+      </div>
+      <div class="box">
+        <h3>Legend</h3>
+        <ul class="legend">
+          <li><span class="dot" style="background:#22d3ee;box-shadow:0 0 8px #22d3ee"></span>You, the runner</li>
+          <li><span class="dot" style="background:#ffd34d;box-shadow:0 0 8px #ffd34d"></span>Golden key &amp; coins</li>
+          <li><span class="dot" style="background:#34f5a2;box-shadow:0 0 8px #34f5a2"></span>EXIT portal (needs key)</li>
+          <li><span class="dot" style="background:#ff4d6d;box-shadow:0 0 8px #ff4d6d"></span>Sentry — do not touch!</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Controls</h3>
+        <p class="how">
+          <kbd>▲</kbd><kbd>◀</kbd><kbd>▼</kbd><kbd>▶</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move ·
+          <kbd>Shift</kbd> dash · <kbd>H</kbd> hint path (−50) · <kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>M</kbd> mute.<br>
+          Mouse: click any corridor and the runner walks the shortest route there.
+        </p>
+        <div class="controls" style="margin-top:10px">
+          <button id="btnPause">⏸ Pause</button>
+          <button id="btnHint">💡 Hint</button>
+          <button id="btnRestart">↻ Restart</button>
+          <button id="btnSound">🔊 Sound</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+'use strict';
+/* ================= Neon Maze Runner =================
+   An original neon maze chase: procedural maze, a key before the exit,
+   coins, BFS-hunting sentries, an explorer minimap that fills as you go,
+   and a run that is timed and counted (time, steps, score, lives, levels).
+   Static single file: no network, no libraries, WebAudio beeps only. */
+
+// ---------- tiny seeded random (deterministic mazes for ?seed=) ----------
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const params = new URLSearchParams(location.search);
+const baseSeed = parseInt(params.get('seed') || '7', 10) || 7;
+const shotMode = params.get('shot') || '';   // start | play | end — screenshot poses
+
+// ---------- maze generation: iterative recursive backtracker ----------
+const DIRS = [
+  { name:'up',    dx:0,  dy:-1, wall:'n', opposite:'s' },
+  { name:'right', dx:1,  dy:0,  wall:'e', opposite:'w' },
+  { name:'down',  dx:0,  dy:1,  wall:'s', opposite:'n' },
+  { name:'left',  dx:-1, dy:0,  wall:'w', opposite:'e' },
+];
+const dirByName = Object.fromEntries(DIRS.map(d => [d.name, d]));
+
+function generateMaze(cols, rows, rng){
+  const cells = [];
+  for (let y = 0; y < rows; y++){
+    const row = [];
+    for (let x = 0; x < cols; x++) row.push({ x, y, walls:{ n:true, e:true, s:true, w:true }, seen:false });
+    cells.push(row);
+  }
+  const stack = [cells[0][0]];
+  cells[0][0].seen = true;
+  while (stack.length){
+    const cur = stack[stack.length - 1];
+    const options = DIRS.filter(d => {
+      const nx = cur.x + d.dx, ny = cur.y + d.dy;
+      return nx >= 0 && ny >= 0 && nx < cols && ny < rows && !cells[ny][nx].seen;
+    });
+    if (!options.length){ stack.pop(); continue; }
+    const d = options[Math.floor(rng() * options.length)];
+    const next = cells[cur.y + d.dy][cur.x + d.dx];
+    cur.walls[d.wall] = false;
+    next.walls[d.opposite] = false;
+    next.seen = true;
+    stack.push(next);
+  }
+  // Knock out a few extra walls so loops exist: wrong turns cost time,
+  // but a sentry can be dodged around a block instead of cornering you.
+  const loops = Math.floor(cols * rows / 14);
+  for (let i = 0; i < loops; i++){
+    const x = Math.floor(rng() * cols), y = Math.floor(rng() * rows);
+    const d = DIRS[Math.floor(rng() * DIRS.length)];
+    const nx = x + d.dx, ny = y + d.dy;
+    if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+    cells[y][x].walls[d.wall] = false;
+    cells[ny][nx].walls[d.opposite] = false;
+  }
+  return cells;
+}
+
+// ---------- BFS over open corridors (sentries, hints, placement) ----------
+function bfsDistances(cells, cols, rows, sx, sy){
+  const dist = Array.from({ length: rows }, () => new Array(cols).fill(-1));
+  const queue = [[sx, sy]];
+  dist[sy][sx] = 0;
+  for (let head = 0; head < queue.length; head++){
+    const [x, y] = queue[head];
+    for (const d of DIRS){
+      if (cells[y][x].walls[d.wall]) continue;
+      const nx = x + d.dx, ny = y + d.dy;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || dist[ny][nx] !== -1) continue;
+      dist[ny][nx] = dist[y][x] + 1;
+      queue.push([nx, ny]);
+    }
+  }
+  return dist;
+}
+function bfsPath(cells, cols, rows, sx, sy, tx, ty){
+  if (sx === tx && sy === ty) return [];
+  const prev = new Map();
+  const queue = [[sx, sy]];
+  prev.set(sx + ',' + sy, null);
+  for (let head = 0; head < queue.length; head++){
+    const [x, y] = queue[head];
+    if (x === tx && y === ty) break;
+    for (const d of DIRS){
+      if (cells[y][x].walls[d.wall]) continue;
+      const nx = x + d.dx, ny = y + d.dy;
+      const key = nx + ',' + ny;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || prev.has(key)) continue;
+      prev.set(key, [x, y]);
+      queue.push([nx, ny]);
+    }
+  }
+  if (!prev.has(tx + ',' + ty)) return [];
+  const path = [];
+  let cur = [tx, ty];
+  while (cur && !(cur[0] === sx && cur[1] === sy)){
+    path.push({ x: cur[0], y: cur[1] });
+    cur = prev.get(cur[0] + ',' + cur[1]);
+  }
+  return path.reverse();
+}
+
+// ---------- game state ----------
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const mini = document.getElementById('minimap');
+const mctx = mini.getContext('2d');
+const $ = id => document.getElementById(id);
+
+const game = {
+  state: 'start',            // start | playing | paused | levelComplete | gameOver
+  level: 1, score: 0, lives: 3, steps: 0, elapsedMs: 0,
+  cols: 0, rows: 0, cells: [], explored: new Set(),
+  player: null, guards: [], coins: new Set(), coinTotal: 0, coinsGot: 0,
+  keyPos: null, exitPos: null, hasKey: false,
+  heldDirs: [], clickPath: [], hintPath: [], hintUntil: 0,
+  invulnerableUntil: 0, lastGuardStep: 0, muted: false, toastTimer: 0,
+};
+
+function levelConfig(level){
+  return {
+    cols: Math.min(19 + (level - 1) * 2, 29),
+    rows: Math.min(13 + (level - 1) * 2, 19),
+    guards: Math.min(1 + Math.floor(level / 2), 4),
+    guardStepMs: Math.max(460 - level * 35, 260),
+    coins: 10 + level * 2,
+  };
+}
+
+function newLevel(level, keepScore){
+  const cfg = levelConfig(level);
+  const rng = mulberry32(baseSeed * 1000 + level * 97);
+  game.level = level;
+  game.cols = cfg.cols; game.rows = cfg.rows;
+  game.cells = generateMaze(cfg.cols, cfg.rows, rng);
+  game.explored = new Set();
+  game.hasKey = false;
+  game.steps = 0; game.elapsedMs = 0;
+  game.coinsGot = 0;
+  game.clickPath = []; game.hintPath = []; game.heldDirs = [];
+  if (!keepScore){ game.score = 0; game.lives = 3; }
+
+  const start = { x: 0, y: 0 };
+  game.exitPos = { x: cfg.cols - 1, y: cfg.rows - 1 };
+  const fromStart = bfsDistances(game.cells, cfg.cols, cfg.rows, start.x, start.y);
+  const fromExit = bfsDistances(game.cells, cfg.cols, cfg.rows, game.exitPos.x, game.exitPos.y);
+
+  // Key: far from both start and exit, so the run must cross the maze twice.
+  let best = -1; game.keyPos = { x: cfg.cols - 1, y: 0 };
+  for (let y = 0; y < cfg.rows; y++) for (let x = 0; x < cfg.cols; x++){
+    const score = Math.min(fromStart[y][x], fromExit[y][x]);
+    if (score > best){ best = score; game.keyPos = { x, y }; }
+  }
+
+  // Coins favour dead ends and far corners — detours that pay.
+  const spots = [];
+  for (let y = 0; y < cfg.rows; y++) for (let x = 0; x < cfg.cols; x++){
+    if ((x === start.x && y === start.y) || (x === game.keyPos.x && y === game.keyPos.y) ||
+        (x === game.exitPos.x && y === game.exitPos.y)) continue;
+    const walls = Object.values(game.cells[y][x].walls).filter(Boolean).length;
+    spots.push({ x, y, weight: fromStart[y][x] + (walls === 3 ? 26 : 0) + rng() * 18 });
+  }
+  spots.sort((a, b) => b.weight - a.weight);
+  game.coins = new Set(spots.slice(0, cfg.coins).map(s => s.x + ',' + s.y));
+  game.coinTotal = game.coins.size;
+
+  game.player = makeRunner(start.x, start.y);
+  game.guards = [];
+  const guardSpots = spots.filter(s => fromStart[s.y][s.x] > cfg.cols * 0.7);
+  for (let i = 0; i < cfg.guards && guardSpots.length; i++){
+    const s = guardSpots[Math.floor(rng() * guardSpots.length)];
+    game.guards.push(makeRunner(s.x, s.y));
+  }
+  revealAround(start.x, start.y);
+  updateHud();
+}
+function makeRunner(x, y){
+  return { x, y, px: x, py: y, fromX: x, fromY: y, moveStart: 0, moveMs: 1, facing: 'right' };
+}
+function revealAround(x, y){
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++){
+    if (Math.abs(dx) + Math.abs(dy) > 2) continue;
+    const nx = x + dx, ny = y + dy;
+    if (nx >= 0 && ny >= 0 && nx < game.cols && ny < game.rows) game.explored.add(nx + ',' + ny);
+  }
+}
+
+// ---------- sound: tiny WebAudio blips, mutable ----------
+let audioCtx = null;
+function beep(freq, durMs, type, gain){
+  if (game.muted) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const amp = audioCtx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.value = freq;
+    amp.gain.setValueAtTime(gain || 0.06, audioCtx.currentTime);
+    amp.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + durMs / 1000);
+    osc.connect(amp).connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + durMs / 1000);
+  } catch (e) { /* sound is optional */ }
+}
+const sfx = {
+  coin(){ beep(1180, 90, 'sine', 0.05); setTimeout(() => beep(1560, 110, 'sine', 0.05), 55); },
+  key(){ [660, 880, 1320].forEach((f, i) => setTimeout(() => beep(f, 130, 'triangle', 0.07), i * 80)); },
+  hurt(){ beep(180, 260, 'sawtooth', 0.08); },
+  win(){ [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 180, 'triangle', 0.07), i * 110)); },
+  locked(){ beep(240, 140, 'square', 0.04); },
+};
+
+// ---------- movement ----------
+function runnerBusy(r, now){ return now - r.moveStart < r.moveMs; }
+function beginMove(r, nx, ny, now, ms){
+  r.fromX = r.x; r.fromY = r.y; r.x = nx; r.y = ny;
+  r.moveStart = now; r.moveMs = ms;
+}
+function renderPos(r, now){
+  const t = Math.min(1, Math.max(0, (now - r.moveStart) / r.moveMs));
+  const e = t * t * (3 - 2 * t);
+  r.px = r.fromX + (r.x - r.fromX) * e;
+  r.py = r.fromY + (r.y - r.fromY) * e;
+}
+function tryPlayerStep(now){
+  const p = game.player;
+  if (runnerBusy(p, now)) return;
+  let dir = null;
+  if (game.clickPath.length){
+    const next = game.clickPath[0];
+    dir = DIRS.find(d => p.x + d.dx === next.x && p.y + d.dy === next.y) || null;
+    if (dir) game.clickPath.shift(); else game.clickPath = [];
+  }
+  if (!dir && game.heldDirs.length) dir = dirByName[game.heldDirs[game.heldDirs.length - 1]];
+  if (!dir) return;
+  if (game.cells[p.y][p.x].walls[dir.wall]) return;
+  p.facing = dir.name;
+  const dashing = keysDown.has('shift');
+  beginMove(p, p.x + dir.dx, p.y + dir.dy, now, dashing ? 82 : 138);
+  game.steps++;
+  revealAround(p.x, p.y);
+  collectAt(p.x, p.y);
+  checkCaught(now);
+}
+function collectAt(x, y){
+  const key = x + ',' + y;
+  if (game.coins.has(key)){
+    game.coins.delete(key); game.coinsGot++; game.score += 100;
+    sfx.coin(); toast('🪙 +100  (' + game.coinsGot + '/' + game.coinTotal + ' coins)');
+  }
+  if (!game.hasKey && x === game.keyPos.x && y === game.keyPos.y){
+    game.hasKey = true; game.score += 250;
+    sfx.key(); toast('🔑 Key found! The EXIT portal is open — run!');
+  }
+  if (x === game.exitPos.x && y === game.exitPos.y){
+    if (game.hasKey) completeLevel();
+    else { sfx.locked(); toast('🔒 Locked! Find the golden key first.'); }
+  }
+  updateHud();
+}
+function stepGuards(now){
+  const cfg = levelConfig(game.level);
+  if (now - game.lastGuardStep < cfg.guardStepMs) return;
+  game.lastGuardStep = now;
+  const p = game.player;
+  for (const g of game.guards){
+    // Sentries hunt by BFS shortest path, with an occasional wrong turn
+    // so a chase can be shaken off around a loop.
+    const path = bfsPath(game.cells, game.cols, game.rows, g.x, g.y, p.x, p.y);
+    let next = path[0];
+    if (!next) continue;
+    if (Math.random() < 0.12){
+      const open = DIRS.filter(d => !game.cells[g.y][g.x].walls[d.wall]);
+      const d = open[Math.floor(Math.random() * open.length)];
+      next = { x: g.x + d.dx, y: g.y + d.dy };
+    }
+    g.facing = next.x > g.x ? 'right' : next.x < g.x ? 'left' : next.y > g.y ? 'down' : 'up';
+    beginMove(g, next.x, next.y, now, cfg.guardStepMs * 0.92);
+  }
+  checkCaught(now);
+}
+function checkCaught(now){
+  if (game.state !== 'playing' || now < game.invulnerableUntil) return;
+  const p = game.player;
+  const hit = game.guards.some(g => g.x === p.x && g.y === p.y);
+  if (!hit) return;
+  game.lives--;
+  sfx.hurt();
+  updateHud();
+  if (game.lives <= 0){ gameOver(); return; }
+  toast('💥 Caught by a sentry! ' + game.lives + (game.lives === 1 ? ' life' : ' lives') + ' left.');
+  game.player = makeRunner(0, 0);
+  game.clickPath = [];
+  game.invulnerableUntil = now + 1600;
+  revealAround(0, 0);
+}
+
+// ---------- flow ----------
+function showOverlay(title, big, text, button){
+  $('ovTitle').textContent = title;
+  $('ovBig').textContent = big;
+  $('ovText').textContent = text;
+  $('ovButton').textContent = button;
+  $('overlay').hidden = false;
+}
+function hideOverlay(){ $('overlay').hidden = true; }
+function startRun(){
+  newLevel(1, false);
+  game.state = 'playing';
+  hideOverlay();
+  toast('🏃 Level 1 — find the golden key!');
+}
+function completeLevel(){
+  const seconds = game.elapsedMs / 1000;
+  const timeBonus = Math.max(0, Math.round(600 - seconds * 4));
+  const coinBonus = game.coinsGot * 25;
+  game.score += 500 + timeBonus + coinBonus;
+  game.state = 'levelComplete';
+  sfx.win();
+  updateHud();
+  showOverlay('🎉 Level ' + game.level + ' escaped!',
+    'Time ' + formatTime(game.elapsedMs) + ' · ' + game.steps + ' steps · ' +
+      game.coinsGot + '/' + game.coinTotal + ' coins',
+    'Escape bonus +500, speed bonus +' + timeBonus + ', coin bonus +' + coinBonus +
+      '. Score: ' + game.score + '. Level ' + (game.level + 1) +
+      ' is bigger, with faster sentries.',
+    '▶ Play level ' + (game.level + 1));
+}
+function gameOver(){
+  game.state = 'gameOver';
+  showOverlay('👾 Caught!',
+    'The sentries got you on level ' + game.level + '.',
+    'Final score ' + game.score + ' · time ' + formatTime(game.elapsedMs) +
+      ' · ' + game.steps + ' steps. The map you filled stays in your head — run it again!',
+    '↻ Run again');
+}
+function togglePause(){
+  if (game.state === 'playing'){
+    game.state = 'paused';
+    showOverlay('⏸ Paused', 'Take a breath, runner.',
+      'Time ' + formatTime(game.elapsedMs) + ' · ' + game.steps + ' steps · score ' + game.score + '.',
+      '▶ Resume');
+  } else if (game.state === 'paused'){
+    game.state = 'playing';
+    hideOverlay();
+  }
+}
+$('ovButton').addEventListener('click', () => {
+  if (game.state === 'start' || game.state === 'gameOver') startRun();
+  else if (game.state === 'paused') togglePause();
+  else if (game.state === 'levelComplete'){
+    newLevel(game.level + 1, true);
+    game.state = 'playing';
+    hideOverlay();
+    toast('🏃 Level ' + game.level + ' — bigger maze, faster sentries!');
+  }
+});
+$('btnPause').addEventListener('click', togglePause);
+$('btnRestart').addEventListener('click', startRun);
+$('btnHint').addEventListener('click', useHint);
+$('btnSound').addEventListener('click', toggleSound);
+function toggleSound(){
+  game.muted = !game.muted;
+  $('btnSound').textContent = game.muted ? '🔇 Muted' : '🔊 Sound';
+}
+function useHint(){
+  if (game.state !== 'playing') return;
+  const target = game.hasKey ? game.exitPos : game.keyPos;
+  game.hintPath = bfsPath(game.cells, game.cols, game.rows,
+    game.player.x, game.player.y, target.x, target.y);
+  game.hintUntil = performance.now() + 3500;
+  game.score = Math.max(0, game.score - 50);
+  toast('💡 Hint path shown (−50). ' + (game.hasKey ? 'To the EXIT!' : 'To the key!'));
+  updateHud();
+}
+function toast(msg){
+  const el = $('toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(game.toastTimer);
+  game.toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+}
+
+// ---------- HUD ----------
+function formatTime(ms){
+  const total = ms / 1000;
+  const m = Math.floor(total / 60);
+  const s = total - m * 60;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+}
+function updateHud(){
+  $('hudLevel').textContent = game.level;
+  $('hudTime').textContent = formatTime(game.elapsedMs);
+  $('hudSteps').textContent = game.steps;
+  $('hudScore').textContent = game.score;
+  $('hudLives').textContent = '♥'.repeat(Math.max(0, game.lives)) + '♡'.repeat(Math.max(0, 3 - game.lives));
+  $('hudKey').textContent = game.hasKey ? '🔑 open!' : '🔒 locked';
+  const pct = game.cols ? Math.round(100 * game.explored.size / (game.cols * game.rows)) : 0;
+  $('hudExplored').textContent = pct + '%';
+}
+
+// ---------- drawing ----------
+function boardGeometry(){
+  const pad = 26;
+  const cell = Math.min((canvas.width - pad * 2) / game.cols, (canvas.height - pad * 2) / game.rows);
+  const w = cell * game.cols, h = cell * game.rows;
+  return { cell, ox: (canvas.width - w) / 2, oy: (canvas.height - h) / 2, w, h };
+}
+function draw(now){
+  const { cell, ox, oy, w, h } = boardGeometry();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const grad = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 80,
+    canvas.width / 2, canvas.height / 2, 720);
+  grad.addColorStop(0, '#0a1233'); grad.addColorStop(1, '#04061a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // floor tiles: explored corridors glow brighter than the unseen maze
+  for (let y = 0; y < game.rows; y++) for (let x = 0; x < game.cols; x++){
+    const seen = game.explored.has(x + ',' + y);
+    ctx.fillStyle = seen ? 'rgba(56,189,248,0.13)' : 'rgba(100,116,220,0.045)';
+    ctx.fillRect(ox + x * cell + 1, oy + y * cell + 1, cell - 2, cell - 2);
+  }
+  // start pad
+  ctx.fillStyle = 'rgba(167,139,250,0.35)';
+  ctx.beginPath(); ctx.arc(ox + cell / 2, oy + cell / 2, cell * 0.3, 0, Math.PI * 2); ctx.fill();
+
+  // hint path
+  if (now < game.hintUntil && game.hintPath.length){
+    ctx.fillStyle = 'rgba(255,211,77,0.9)';
+    for (const s of game.hintPath){
+      ctx.beginPath();
+      ctx.arc(ox + (s.x + 0.5) * cell, oy + (s.y + 0.5) * cell, Math.max(3, cell * 0.11), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  drawExit(ox, oy, cell, now);
+  if (!game.hasKey) drawKey(ox, oy, cell, now);
+  drawCoins(ox, oy, cell, now);
+  drawWalls(ox, oy, cell);
+  for (const g of game.guards) drawGuard(g, ox, oy, cell, now);
+  drawPlayer(ox, oy, cell, now);
+  drawMinimap();
+}
+function drawWalls(ox, oy, cell){
+  ctx.lineCap = 'round';
+  for (const pass of [{ width: 7, style: 'rgba(34,211,238,0.16)' }, { width: 3, style: '#38e1ff' }]){
+    ctx.strokeStyle = pass.style;
+    ctx.lineWidth = pass.width;
+    ctx.shadowColor = 'rgba(34,211,238,0.8)';
+    ctx.shadowBlur = pass.width === 3 ? 9 : 0;
+    ctx.beginPath();
+    for (let y = 0; y < game.rows; y++) for (let x = 0; x < game.cols; x++){
+      const c = game.cells[y][x];
+      const px = ox + x * cell, py = oy + y * cell;
+      if (c.walls.n){ ctx.moveTo(px, py); ctx.lineTo(px + cell, py); }
+      if (c.walls.w){ ctx.moveTo(px, py); ctx.lineTo(px, py + cell); }
+      if (y === game.rows - 1 && c.walls.s){ ctx.moveTo(px, py + cell); ctx.lineTo(px + cell, py + cell); }
+      if (x === game.cols - 1 && c.walls.e){ ctx.moveTo(px + cell, py); ctx.lineTo(px + cell, py + cell); }
+    }
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  // corner studs
+  ctx.fillStyle = '#a5f3fc';
+  for (let y = 0; y <= game.rows; y++) for (let x = 0; x <= game.cols; x++){
+    ctx.beginPath(); ctx.arc(ox + x * cell, oy + y * cell, 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function drawExit(ox, oy, cell, now){
+  const ex = ox + (game.exitPos.x + 0.5) * cell;
+  const ey = oy + (game.exitPos.y + 0.5) * cell;
+  const pulse = 1 + Math.sin(now / 260) * 0.08;
+  const color = game.hasKey ? '#34f5a2' : '#ff8fa3';
+  ctx.save();
+  ctx.shadowColor = color; ctx.shadowBlur = 22;
+  ctx.strokeStyle = color; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(ex, ey, cell * 0.4 * pulse, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = game.hasKey ? 'rgba(52,245,162,0.22)' : 'rgba(255,77,109,0.14)';
+  ctx.beginPath(); ctx.arc(ex, ey, cell * 0.4 * pulse, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold ' + Math.max(11, cell * 0.34) + 'px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(game.hasKey ? 'EXIT' : '🔒', ex, ey);
+  // always-on EXIT sign above the portal so the way out reads at a glance
+  const label = game.hasKey ? 'EXIT ✓' : 'EXIT 🔒';
+  ctx.font = 'bold ' + Math.max(12, cell * 0.36) + 'px system-ui, sans-serif';
+  const tw = ctx.measureText(label).width + 16;
+  const lx = Math.min(Math.max(ex - tw / 2, ox + 2), ox + game.cols * cell - tw - 2);
+  const ly = ey - cell * 0.95;
+  ctx.fillStyle = game.hasKey ? 'rgba(6,60,40,0.92)' : 'rgba(70,10,28,0.92)';
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(lx, ly - cell * 0.26, tw, cell * 0.52, 8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(label, lx + tw / 2, ly + 1);
+  ctx.restore();
+}
+function drawKey(ox, oy, cell, now){
+  const kx = ox + (game.keyPos.x + 0.5) * cell;
+  const ky = oy + (game.keyPos.y + 0.5) * cell + Math.sin(now / 300) * cell * 0.06;
+  ctx.save();
+  ctx.shadowColor = '#ffd34d'; ctx.shadowBlur = 18;
+  ctx.font = Math.max(18, cell * 0.72) + 'px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('🔑', kx, ky);
+  ctx.restore();
+}
+function drawCoins(ox, oy, cell, now){
+  ctx.save();
+  ctx.shadowColor = '#ffd34d'; ctx.shadowBlur = 10;
+  for (const key of game.coins){
+    const [x, y] = key.split(',').map(Number);
+    const cx = ox + (x + 0.5) * cell, cy = oy + (y + 0.5) * cell;
+    const squish = Math.abs(Math.sin(now / 420 + x * 1.7 + y));
+    ctx.fillStyle = '#ffd34d';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, cell * 0.2 * (0.35 + 0.65 * squish), cell * 0.24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b45309';
+    ctx.font = 'bold ' + Math.max(9, cell * 0.3) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (squish > 0.45) ctx.fillText('$', cx, cy + 1);
+  }
+  ctx.restore();
+}
+function drawPlayer(ox, oy, cell, now){
+  const p = game.player;
+  renderPos(p, now);
+  const cx = ox + (p.px + 0.5) * cell, cy = oy + (p.py + 0.5) * cell;
+  const blink = now < game.invulnerableUntil && Math.floor(now / 130) % 2 === 0;
+  ctx.save();
+  ctx.globalAlpha = blink ? 0.35 : 1;
+  ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 24;
+  const body = ctx.createRadialGradient(cx - cell * 0.12, cy - cell * 0.14, 2, cx, cy, cell * 0.36);
+  body.addColorStop(0, '#ecfeff'); body.addColorStop(0.45, '#22d3ee'); body.addColorStop(1, '#0369a1');
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.arc(cx, cy, cell * 0.34, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  // eyes look toward facing
+  const look = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] }[p.facing] || [1,0];
+  for (const side of [-1, 1]){
+    const exx = cx + look[0] * cell * 0.1 + (look[1] !== 0 ? side * cell * 0.13 : 0);
+    const eyy = cy + look[1] * cell * 0.1 + (look[0] !== 0 ? side * cell * 0.13 : 0);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(exx, eyy, cell * 0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#082f49';
+    ctx.beginPath(); ctx.arc(exx + look[0] * 2, eyy + look[1] * 2, cell * 0.05, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawGuard(g, ox, oy, cell, now){
+  renderPos(g, now);
+  const cx = ox + (g.px + 0.5) * cell, cy = oy + (g.py + 0.5) * cell;
+  const bob = Math.sin(now / 180 + g.x) * cell * 0.04;
+  ctx.save();
+  ctx.shadowColor = '#ff4d6d'; ctx.shadowBlur = 20;
+  ctx.fillStyle = '#ff4d6d';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - cell * 0.38 + bob);
+  ctx.lineTo(cx + cell * 0.34, cy + cell * 0.3 + bob);
+  ctx.lineTo(cx - cell * 0.34, cy + cell * 0.3 + bob);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#fff1f2';
+  ctx.beginPath(); ctx.arc(cx, cy + bob, cell * 0.13, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#881337';
+  ctx.beginPath(); ctx.arc(cx, cy + bob, cell * 0.065, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawMinimap(){
+  const pad = 10;
+  const cell = Math.min((mini.width - pad * 2) / game.cols, (mini.height - pad * 2) / game.rows);
+  const ox = (mini.width - cell * game.cols) / 2;
+  const oy = (mini.height - cell * game.rows) / 2;
+  mctx.clearRect(0, 0, mini.width, mini.height);
+  mctx.fillStyle = '#05081a';
+  mctx.fillRect(0, 0, mini.width, mini.height);
+  // only explored cells are drawn: the map literally fills as you go
+  for (let y = 0; y < game.rows; y++) for (let x = 0; x < game.cols; x++){
+    if (!game.explored.has(x + ',' + y)) continue;
+    const px = ox + x * cell, py = oy + y * cell;
+    mctx.fillStyle = 'rgba(56,189,248,0.28)';
+    mctx.fillRect(px, py, cell, cell);
+    mctx.strokeStyle = '#38e1ff';
+    mctx.lineWidth = 2;
+    const c = game.cells[y][x];
+    mctx.beginPath();
+    if (c.walls.n){ mctx.moveTo(px, py); mctx.lineTo(px + cell, py); }
+    if (c.walls.w){ mctx.moveTo(px, py); mctx.lineTo(px, py + cell); }
+    if (c.walls.s){ mctx.moveTo(px, py + cell); mctx.lineTo(px + cell, py + cell); }
+    if (c.walls.e){ mctx.moveTo(px + cell, py); mctx.lineTo(px + cell, py + cell); }
+    mctx.stroke();
+  }
+  const dot = (pos, color, r) => {
+    mctx.fillStyle = color;
+    mctx.shadowColor = color; mctx.shadowBlur = 8;
+    mctx.beginPath();
+    mctx.arc(ox + (pos.x + 0.5) * cell, oy + (pos.y + 0.5) * cell, r, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.shadowBlur = 0;
+  };
+  if (game.explored.has(game.exitPos.x + ',' + game.exitPos.y)) dot(game.exitPos, '#34f5a2', cell * 0.42);
+  if (!game.hasKey && game.explored.has(game.keyPos.x + ',' + game.keyPos.y)) dot(game.keyPos, '#ffd34d', cell * 0.36);
+  for (const g of game.guards) if (game.explored.has(g.x + ',' + g.y)) dot(g, '#ff4d6d', cell * 0.34);
+  dot(game.player, '#ffffff', cell * 0.4);
+  dot(game.player, '#22d3ee', cell * 0.28);
+}
+
+// ---------- input: keyboard, mouse click-to-walk, swipe, D-pad ----------
+const keysDown = new Set();
+const keyToDir = {
+  ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down',
+  ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right',
+};
+window.addEventListener('keydown', e => {
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight'){ keysDown.add('shift'); return; }
+  const dir = keyToDir[e.code];
+  if (dir){
+    e.preventDefault();
+    game.clickPath = [];
+    if (!game.heldDirs.includes(dir)) game.heldDirs.push(dir);
+    if (game.state === 'start') startRun();
+    return;
+  }
+  if (e.code === 'Enter' || e.code === 'Space'){
+    if (game.state !== 'playing'){ e.preventDefault(); $('ovButton').click(); }
+  }
+  else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  else if (e.code === 'KeyR') startRun();
+  else if (e.code === 'KeyH') useHint();
+  else if (e.code === 'KeyM') toggleSound();
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keysDown.delete('shift');
+  const dir = keyToDir[e.code];
+  if (dir) game.heldDirs = game.heldDirs.filter(d => d !== dir);
+});
+function canvasCell(clientX, clientY){
+  const rect = canvas.getBoundingClientRect();
+  const px = (clientX - rect.left) * canvas.width / rect.width;
+  const py = (clientY - rect.top) * canvas.height / rect.height;
+  const { cell, ox, oy } = boardGeometry();
+  const x = Math.floor((px - ox) / cell), y = Math.floor((py - oy) / cell);
+  if (x < 0 || y < 0 || x >= game.cols || y >= game.rows) return null;
+  return { x, y };
+}
+canvas.addEventListener('click', e => {
+  if (game.state === 'start'){ startRun(); return; }
+  if (game.state !== 'playing') return;
+  const target = canvasCell(e.clientX, e.clientY);
+  if (!target) return;
+  game.clickPath = bfsPath(game.cells, game.cols, game.rows,
+    game.player.x, game.player.y, target.x, target.y);
+  if (game.clickPath.length) toast('🧭 Walking to the marked corridor…');
+});
+let touchStart = null;
+canvas.addEventListener('touchstart', e => {
+  const t = e.changedTouches[0];
+  touchStart = { x: t.clientX, y: t.clientY };
+}, { passive: true });
+canvas.addEventListener('touchend', e => {
+  if (!touchStart || game.state !== 'playing') return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+  touchStart = null;
+  if (Math.hypot(dx, dy) < 24) return;
+  const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+  game.clickPath = [];
+  game.heldDirs = [dir];
+  setTimeout(() => { game.heldDirs = game.heldDirs.filter(d => d !== dir); }, 420);
+}, { passive: true });
+document.querySelectorAll('#dpad button').forEach(btn => {
+  const dir = btn.dataset.dir;
+  const press = e => {
+    e.preventDefault();
+    if (game.state === 'start') startRun();
+    game.clickPath = [];
+    if (!game.heldDirs.includes(dir)) game.heldDirs.push(dir);
+  };
+  const release = () => { game.heldDirs = game.heldDirs.filter(d => d !== dir); };
+  btn.addEventListener('pointerdown', press);
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointerleave', release);
+});
+
+// ---------- main loop ----------
+let lastFrame = performance.now();
+function frame(now){
+  const dt = Math.min(100, now - lastFrame);
+  lastFrame = now;
+  if (game.state === 'playing' && !shotMode){
+    game.elapsedMs += dt;
+    tryPlayerStep(now);
+    stepGuards(now);
+    if (Math.floor(now / 100) !== Math.floor((now - dt) / 100)) updateHud();
+  }
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+// ---------- screenshot poses (?shot=start|play|end&seed=1) ----------
+// Real game state, posed deterministically so screenshots show the maze,
+// the marked exit, the filling map and the timed/counted HUD at a glance.
+function poseForScreenshot(){
+  newLevel(1, false);
+  const toKey = bfsPath(game.cells, game.cols, game.rows, 0, 0, game.keyPos.x, game.keyPos.y);
+  if (shotMode === 'play'){
+    game.state = 'playing';
+    hideOverlay();
+    const walked = toKey.slice(0, Math.max(6, Math.floor(toKey.length * 0.55)));
+    for (const s of walked){
+      revealAround(s.x, s.y);
+      if (game.coins.has(s.x + ',' + s.y)){ game.coins.delete(s.x + ',' + s.y); game.coinsGot++; }
+    }
+    const here = walked[walked.length - 1] || { x: 0, y: 0 };
+    game.player = makeRunner(here.x, here.y);
+    game.steps = walked.length + 14;
+    game.elapsedMs = 83400;
+    game.score = game.coinsGot * 100 + 150;
+    game.hintPath = bfsPath(game.cells, game.cols, game.rows, here.x, here.y, game.keyPos.x, game.keyPos.y);
+    game.hintUntil = performance.now() + 60000;
+    toast('🔑 Follow the golden dots to the key!');
+  } else if (shotMode === 'end'){
+    game.state = 'levelComplete';
+    for (const s of toKey) revealAround(s.x, s.y);
+    const toExit = bfsPath(game.cells, game.cols, game.rows,
+      game.keyPos.x, game.keyPos.y, game.exitPos.x, game.exitPos.y);
+    for (const s of toExit) revealAround(s.x, s.y);
+    game.hasKey = true;
+    game.player = makeRunner(game.exitPos.x, game.exitPos.y);
+    game.steps = toKey.length + toExit.length + 9;
+    game.elapsedMs = 127600;
+    game.coinsGot = Math.min(7, game.coinTotal);
+    game.score = 2150;
+    showOverlay('🎉 Level 1 escaped!',
+      'Time ' + formatTime(game.elapsedMs) + ' · ' + game.steps + ' steps · ' +
+        game.coinsGot + '/' + game.coinTotal + ' coins',
+      'Escape bonus +500, speed bonus +90, coin bonus +' + (game.coinsGot * 25) +
+        '. Score: ' + game.score + '. Level 2 is bigger, with faster sentries.',
+      '▶ Play level 2');
+  } else {
+    game.state = 'start';
+    // pre-explore a little so the cover shows the map already filling
+    for (const s of toKey.slice(0, 16)) revealAround(s.x, s.y);
+    showOverlay('Neon Maze Runner',
+      'Find the golden key, then reach the green EXIT portal.',
+      'Red sentries hunt you through the corridors. Coins are worth 100 points. ' +
+        'Your map fills in as you explore — every step and every second counts.',
+      '▶ Start run');
+  }
+  updateHud();
+}
+
+if (shotMode) poseForScreenshot();
+else { newLevel(1, false); game.state = 'start'; }
+updateHud();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
